@@ -110,7 +110,44 @@ function push() { hist.push(snap()); if (hist.length > 60) hist.shift(); }
 function undo() { if (!hist.length) return; if (S.bg && S.bg.src) lastSrc = S.bg.src; S = JSON.parse(hist.pop()); if (S.bg) S.bg.src = lastSrc; sel = null; syncInputs(); changed(); }
 var saveT = 0;
 function save() { clearTimeout(saveT); saveT = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { localStorage.setItem(KEY, snap()); } catch (e2) { try { localStorage.setItem(KEY, JSON.stringify(S, function (k, v) { return k === 'src' || k === 'img' ? undefined : v; })); } catch (e3) { /* 儲存空間用唔到就算 */ } } } }, 400); }   // 太大就先唔存底圖，再唔存傢俬相
-function load() { try { var j = localStorage.getItem(KEY); if (j) { var o = JSON.parse(j); if (o && o.room && o.items) { if (o.bg && !o.bg.src) o.bg = null; return o; } } } catch (e) { /* 忽略 */ } return null; }
+function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
+/* 檔案同瀏覽器儲存嘅資料都係外來嘢：只由已知欄位重砌一份新設計，冇列出嘅一律唔要。
+   數字、編號、底圖會直接寫入 SVG／HTML，所以唔可以改返做「逐樣剔走壞嘢」。唔係規劃檔就回傳 null。 */
+function clean(o) {
+  function nv(v, lo, hi, def) { return typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def; }
+  function str(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+  function pic(v) { var m = typeof v === 'string' && /^data:image\/(png|jpeg);base64,/.exec(v); return m && !/[^A-Za-z0-9+\/=]/.test(v.slice(m[0].length)) ? v : null; }
+  function pos(v) { return nv(v, -100, 100, null); }
+  if (!o || !o.room || !Array.isArray(o.items) || !Array.isArray(o.walls)) return null;
+  var s = blank(), R = o.room, m = o.mats || {}, b = o.bg, y = o.style;
+  s.room = { w: nv(R.w, 1, 60, null), d: nv(R.d, 1, 60, null), h: nv(R.h, 2, 8, 2.8), shell: R.shell !== false };
+  if (s.room.w === null || s.room.d === null) return null;
+  ['floor', 'wall', 'ceil'].forEach(function (k) { s.mats[k] = str(m[k], 20) || s.mats[k]; });
+  s.walls = o.walls.filter(Boolean).map(function (w) { return { id: nid(), x1: pos(w.x1), y1: pos(w.y1), x2: pos(w.x2), y2: pos(w.y2) }; })
+    .filter(function (w) { return w.x1 !== null && w.y1 !== null && w.x2 !== null && w.y2 !== null; });
+  o.items.forEach(function (i) {
+    if (!i || !Object.prototype.hasOwnProperty.call(CAT, i.t) || pos(i.x) === null || pos(i.y) === null) return;
+    var it = mk(i.t, pos(i.x), pos(i.y)), n = i.n, link = typeof i.link === 'string' && safeLink(i.link);
+    it.rot = nv(i.rot, -360, 360, 0); it.z = nv(i.z, -100, 100, it.z);
+    ['w', 'd', 'h'].forEach(function (k) { if (it[k] != null) it[k] = nv(i[k], 0.05, 20, it[k]); });
+    if (Array.isArray(n) && n.length === 2) { it.n = [nv(n[0], -1, 1, 0), nv(n[1], -1, 1, 0)]; it.thk = nv(i.thk, 0, 1, 0); }
+    if (str(i.label, 30)) it.label = str(i.label, 30);
+    if (pic(i.img)) it.img = i.img;
+    if (isHex(i.col)) it.col = i.col;
+    if (link) it.link = link;
+    s.items.push(it);
+  });
+  if (b && pic(b.src)) s.bg = { src: b.src, pw: nv(b.pw, 1, 1e5, 1), ph: nv(b.ph, 1, 1e5, 1), scale: nv(b.scale, 1e-6, 1e3, 0.01), x: nv(b.x, -1e4, 1e4, 0), y: nv(b.y, -1e4, 1e4, 0), op: nv(b.op, 0.1, 1, 0.6), show: !!b.show, show3d: !!b.show3d };
+  if (y && typeof y === 'object') {
+    s.style = { id: str(y.id, 20), n: str(y.n, 20) || '自訂風格' };
+    if (isHex(y.furn)) s.style.furn = y.furn;
+    if (pic(y.img)) s.style.img = y.img;
+    if (Array.isArray(y.pal)) s.style.pal = y.pal.filter(isHex).slice(0, 5);
+    if (y.cols) { s.style.cols = {}; ['floor', 'wall', 'ceil'].forEach(function (k) { if (isHex(y.cols[k])) s.style.cols[k] = y.cols[k]; }); }
+  }
+  s.brief = str(o.brief, 1000);
+  return s;
+}
 
 /* ---------- 幾何 ---------- */
 function g5(v) { return Math.round(v * 20) / 20; }
@@ -490,10 +527,13 @@ $('b-sample').addEventListener('click', function () { push(); var bg = S.bg, st 
 $('b-clear').addEventListener('click', function () { push(); var R = S.room, m = S.mats, st = S.style, br = S.brief; S = blank(); S.room = R; S.mats = m; S.style = st; S.brief = br; sel = null; syncInputs(); changed(); });
 $('b-export').addEventListener('click', function () { var u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); dl('裝修規劃.json', u); setTimeout(function () { URL.revokeObjectURL(u); }, 2000); });
 $('b-import').addEventListener('click', function () { $('f-import').click(); });
-$('f-import').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (!f) return; f.text().then(function (t) { var o = JSON.parse(t); if (!o || !o.room || !Array.isArray(o.items) || !Array.isArray(o.walls)) throw 0; o.items = o.items.filter(function (i) { return CAT[i.t]; }); if (o.bg && !/^data:image\//.test(o.bg.src || '')) o.bg = null;
-    o.items.forEach(function (i) { if (i.img && !/^data:image\//.test(i.img)) delete i.img; if (i.link && !safeLink(i.link)) delete i.link; if (i.col && !isHex(i.col)) delete i.col; });   // 外來檔案：相只收 data:image/、連結只收 http(s)
-    if (o.style) { var y = o.style; if (y.img && !/^data:image\//.test(y.img)) delete y.img; if (y.furn && !isHex(y.furn)) delete y.furn; y.n = String(y.n || '自訂風格').slice(0, 20); if (y.pal) y.pal = [].concat(y.pal).filter(isHex); if (y.cols) ['floor', 'wall', 'ceil'].forEach(function (k) { if (!isHex(y.cols[k])) delete y.cols[k]; }); }
-    o.brief = typeof o.brief === 'string' ? o.brief.slice(0, 1000) : ''; push(); S = o; sel = null; syncInputs(); fit(); changed(); view('bird'); }).catch(function () { $('hint').textContent = '呢個檔案唔係規劃檔，開唔到。'; }); });
+$('f-import').addEventListener('change', function () {
+  var f = this.files[0]; this.value = ''; if (!f) return;
+  f.text().then(function (t) {
+    var o = clean(JSON.parse(t)); if (!o) throw new Error('not a plan');   // 檢查好先換，壞檔唔會郁到現有設計
+    push(); S = o; if (S.bg) lastSrc = S.bg.src; sel = null; syncInputs(); fit(); changed(); view('bird');
+  }).catch(function () { $('hint').textContent = '開唔到：呢個唔係用「儲存檔案」存落嚟嘅規劃檔。你現有嘅設計冇變。'; });
+});
 $('b-png').addEventListener('click', function () { if (!ok3d) return; renderer.render(scene, camera); dl('裝修3D.png', gl.toDataURL('image/png')); });
 $('b-fit').addEventListener('click', function () { fit(); draw2d(); });
 $('b-wend').addEventListener('click', endWall);

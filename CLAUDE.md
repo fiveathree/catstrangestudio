@@ -39,7 +39,7 @@ planner/vendor/       three.js r128、OrbitControls、pdf.js（第三方，唔�
 - 同步邏輯喺 `syncPlan()`（3D 鏡頭 → 平面圖標記同分區）同 `planClick()`／`flyZone()`（平面圖 → 3D 鏡頭）。
 - `#plantog` 收埋／展開平面圖區，狀態存喺 `localStorage`。
 - 標題隔籬有 `#to-planner` 橙色掣（「🛠 裝修規劃・上載」）連去 `planner/`，係主頁去規劃工具同上載功能嘅唯一入口。
-- 3D 畫布同標籤包喺 `#view` 入面（JS 嘅 `stage` 變數指住 `#view`，畫面大小、標籤位、貓對話框都跟佢）。桌面版 `#view` 鋪滿 `#stage`，掣浮喺上面；手機版（≤640px）`#view` 變成 50svh 高嘅獨立一格，`#top`／`#bottom` 擺喺佢上下唔遮畫面，頁面可以上下捲。手機版每組掣一行、太長就左右滑；風格說明預設收起（`#note-tog` 撳開）；3D 標籤預設關。
+- 3D 畫布同標籤包喺 `#view` 入面（JS 嘅 `stage` 變數指住 `#view`，畫面大小、標籤位、貓對話框都跟佢）。桌面版 `#view` 鋪滿 `#stage`，掣浮喺上面；手機版（≤640px）`#view` 變成 50svh 高嘅獨立一格，`#top`／`#bottom` 擺喺佢上下唔遮畫面，頁面可以上下捲。手機打橫（高 ≤500px 兼橫向）改做左邊 3D、右邊一欄掣；呢條 media query 喺 CSS 同 JS（標籤預設）各有一份，改就要一齊改。手機版每組掣一行、太長就左右滑；風格說明預設收起（`#note-tog` 撳開）；3D 標籤預設關。
 - 原圖比例：110 dpi 下 1 px = 8.6 mm，室內左上角喺 (152, 442) px。`assets/plan.png` 係用呢個比例擺位，換圖要重新計。
 - 狸花貓：用 `assets/cat.js` 嘅 `TabbyCat.create(THREE, scene, stage)`。隻貓擺喺 `scene`（唔喺 `world`），換風格唔會重砌；`build()` 最尾叫 `buildNav()`，將 `PLANS` 同柱位轉成障礙 `[中心x,中心z,半闊,半深,rotation.y]`，再將枱、凳、櫃檯、水槽、臥榻、吧台、推車、角鋼架、棒料架、展櫃頂嘅面轉成「跳得上」嘅 `perches`（多一個面高，見 `TOP`），交畀 `cat.setNav()`。燒製枱、高溫爐、展台唔畀跳。凳只計支柱，貓可以喺凳底行過。
 - 貓模式掣 `[data-cm]`：`tour` 帶參觀（`tourStops()` 由入口開始，逐個 `ZONES` 分區介紹，講法似日本地產經紀，每個站坐低望住鏡頭講；行完自動轉返 `wander`）、`wander` 周圍行、`zoom` 暴衝。帶參觀期間（`touring()`）`frame()` 每格叫 `cat.follow()`，鏡頭一直跟住；自己拖或者滾輪轉鏡頭時（`camDown`／`camHold` 2.5 秒），鏡頭照跟貓移位但保留你轉嘅角度。揀鳥瞰／入口／平面或者㩒平面圖就 `stopTour()` 轉返周圍行。換風格會由頭帶過。每個站坐低講嘢期間，`cat.follow()` 會將鏡頭升到近天花、拉遠到 3.2 m，再圍住隻貓轉一個 360° 圈（`act.orb`）；轉圈時矮過 1.2 m 嘅傢俬唔當遮擋，牆同高櫃就會將鏡頭拉近，太窄就再升高望落嚟。
@@ -78,7 +78,7 @@ planner/vendor/       three.js r128、OrbitControls、pdf.js（第三方，唔�
 3. 用 Playwright（Chromium，加 `--use-gl=swiftshader --enable-unsafe-swiftshader`）開頁面，截圖，並且收集 `pageerror` 同 console error，要係零。
    - 測 `index.html` 嗰陣，沙盒連唔到 CDN，要用 `page.route` 將 `three.min.js` 同 `OrbitControls.js` 指去 `planner/vendor/` 嘅本地檔案，Google Fonts 就回一個空嘅 CSS。
 4. 最少試呢啲：
-   - Studio 頁：四種風格逐個切換；㩒分區條同平面圖；收埋再展開平面圖區；貓三個模式同貓咪視角；400 px 闊度冇橫向捲動。
+   - Studio 頁：四種風格逐個切換；㩒分區條同平面圖；收埋再展開平面圖區；貓三個模式同貓咪視角；400 px 闊度冇橫向捲動；812×375 打橫全部掣撳得到。
    - 規劃工具：加一件物件、拖動、畫一段牆、換地板同牆身、上傳一個 PDF 做底圖；加一件相片傢俬、揀風格、上載風格相、「生成 3D・貓帶睇」；400 px 闊度冇橫向捲動。
 5. 親眼睇截圖，唔好淨係睇有冇報錯。
 6. 回覆用戶嗰陣，講清楚邊樣試過、邊樣冇試。
@@ -91,7 +91,7 @@ planner/vendor/       three.js r128、OrbitControls、pdf.js（第三方，唔�
 - 唔好放任何密碼、API key、token，亦唔好放地址、電話、電郵、真實姓名。
 - 平面圖：只可以放裁切過、淨係得房間嗰部分嘅圖。原本嘅 PDF、圖框、裝修公司名同版權字句都唔好放上嚟。
 - 用戶喺規劃工具上傳嘅底圖只留喺佢自己嘅瀏覽器，唔會上傳去任何地方。唔好加任何會將用戶資料送出去嘅功能，除非用戶明確要求。
-- 規劃工具「開啟檔案」會讀外來嘅 JSON：物件類型要喺 `CAT` 入面先接受，底圖只接受 `data:image/` 開頭。寫入 SVG 嘅文字要經 `esc()`。改呢部分要保持呢啲檢查。
+- 規劃工具「開啟檔案」同 `localStorage` 載入都要經 `clean()`：只由已知欄位重砌一份新設計（數字夾範圍、編號重派、圖只收 PNG／JPEG base64、連結只收 http/https），通過咗先換走現有設計。加新欄位要喺 `clean()` 加埋，否則儲存再開會唔見。用戶打嘅文字寫入 SVG／HTML 仍然要經 `esc()`。
 - 如果之後要加 AI 識別平面圖，金鑰一定要放喺後端（例如 Cloudflare Worker），唔可以寫入前端檔案。
 
 ## 未做完嘅嘢

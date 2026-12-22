@@ -79,7 +79,7 @@ button[aria-pressed="true"]{background:var(--pick);color:var(--pick-ink);font-we
 #hint{font-size:12px;color:var(--dim);text-shadow:0 1px 4px #000}
 #err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;line-height:1.8}
 /* 手機：掣同說明唔再蓋住 3D。頁面可以上下捲；風格、貓模式、視角各一行，太長就左右滑；風格說明預設收起 */
-@media (max-width:640px){
+@media (max-width:640px),(max-height:500px) and (orientation:landscape){
   html,body{height:auto}
   body{overflow-x:hidden;overflow-y:auto}
   #stage{flex:none;display:flex;flex-direction:column}
@@ -107,6 +107,14 @@ button[aria-pressed="true"]{background:var(--pick);color:var(--pick-ink);font-we
   #planwrap figcaption{font-size:11px}
   #orig,#plan{flex:none;height:auto;aspect-ratio:15/5.8}
   .lb{font-size:10.5px;padding:1px 5px}
+}
+/* 手機打橫：高度唔夠上下疊，3D 擺左邊，掣擺右邊一欄 */
+@media (max-height:500px) and (orientation:landscape){
+  #stage{display:grid;grid-template-columns:minmax(0,1fr) min(340px,50%);grid-template-rows:auto minmax(0,1fr);height:100svh;padding-right:env(safe-area-inset-right)}
+  #view{grid-column:1;grid-row:1/3;height:auto;min-height:0}
+  #top,#bottom{grid-column:2;padding-inline:10px}
+  #bottom{overflow-y:auto;flex-wrap:nowrap;justify-content:flex-start;padding-top:0}
+  .bar .grp{flex-wrap:wrap}
 }
 </style>
 </head>
@@ -254,7 +262,7 @@ var camera=new THREE.PerspectiveCamera(45,1,0.05,100);
 var controls=new THREE.OrbitControls(camera,canvas);
 controls.enableDamping=true;controls.dampingFactor=0.08;controls.maxPolarAngle=Math.PI/2-0.02;controls.minDistance=0.4;controls.maxDistance=40;
 
-var world=null,labels=[],T=null,showLabels=!(window.matchMedia&&window.matchMedia('(max-width:640px)').matches),cur='A';   // 手機預設唔顯示標籤，免得遮住畫面
+var world=null,labels=[],T=null,showLabels=!(window.matchMedia&&window.matchMedia('(max-width:640px),(max-height:500px) and (orientation:landscape)').matches),cur='A';   // 手機預設唔顯示標籤，免得遮住畫面
 
 function mat(color,o){var p={color:color,roughness:0.75,metalness:0};if(o)for(var k in o)p[k]=o[k];return new THREE.MeshStandardMaterial(p);}
 function box(w,h,d,m,x,y,z,noShadow){var me=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);me.position.set(x+w/2,y+h/2,z+d/2);if(!noShadow){me.castShadow=true;me.receiveShadow=true;}world.add(me);return me;}
